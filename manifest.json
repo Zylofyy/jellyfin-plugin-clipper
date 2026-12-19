@@ -3,6 +3,14 @@
     "guid": "d397c4b8-86c9-41bf-af83-6f43ce3f36d4",
     "versions": [
       {
+        "version": "1.0.1.0",
+        "changelog": "- Fix: the clip button did not appear when Jellyfin cannot write to its web folder, which includes the Debian and\n  Ubuntu packages. Clipper now adds its script to the web client's page as it is served instead of editing\n  `index.html`, so no files are changed and no other plugin is needed. A script tag written by 1.0.0 is removed.\n- Clips in progress are written to Jellyfin's cache folder instead of its temp folder, which is often in RAM (tmpfs).\n- Dropped the File Transformation plugin integration, which is no longer needed.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Zylofyy/jellyfin-plugin-clipper/releases/download/v1.0.1/clipper_1.0.1.0.zip",
+        "checksum": "3458de60732df983affb8071df8467ec",
+        "timestamp": "2026-12-19T09:07:47Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "First release of Clipper, for Jellyfin 12.x.\n\n- Create clip button in the web video player.\n- Clip dialog that starts around the current position: zoomable timeline, start and end frame thumbnails,\n  preview, title and library picker.\n- Precise (frame-accurate H.264/AAC MP4) or fast (stream copy) clips, with a choice of audio track.\n- Clips are made in the background with progress, a queue and cancel.\n- Clips are saved into the chosen library with an .nfo and show up within seconds.\n- HDR (PQ and HLG) is tone-mapped to SDR.\n- Administrators only by default; other users can be allowed.",
         "targetAbi": "12.0.0.0",
