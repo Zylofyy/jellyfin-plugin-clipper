@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "guid": "d397c4b8-86c9-41bf-af83-6f43ce3f36d4",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "First release of Clipper, for Jellyfin 12.x.\n\n- Create clip button in the web video player.\n- Clip dialog that starts around the current position: zoomable timeline, start and end frame thumbnails,\n  preview, title and library picker.\n- Precise (frame-accurate H.264/AAC MP4) or fast (stream copy) clips, with a choice of audio track.\n- Clips are made in the background with progress, a queue and cancel.\n- Clips are saved into the chosen library with an .nfo and show up within seconds.\n- HDR (PQ and HLG) is tone-mapped to SDR.\n- Administrators only by default; other users can be allowed.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/Zylofyy/jellyfin-plugin-clipper/releases/download/v1.0.0/clipper_1.0.0.0.zip",
+        "checksum": "f9ba7f217fa1694996b7ee1a959eda9a",
+        "timestamp": "2026-12-19T08:38:47Z"
+      }
+    ],
+    "name": "Clipper",
+    "description": "Adds a Create clip button to the web video player. Pick the clip range on a timeline that starts around the current playback position, give it a title, choose the library to save it to and the server cuts it with ffmpeg (frame-accurate H.264 re-encode or instant stream copy).",
+    "overview": "Cut clips out of whatever you are watching and save them to a library",
+    "owner": "Zylofyy",
+    "category": "General"
+  }
+]
