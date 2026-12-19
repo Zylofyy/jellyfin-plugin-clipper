@@ -1,13 +1,26 @@
 name: Release
 
-# Push a tag like v1.2.0 to build the plugin, publish a GitHub release with the zip
-# and add the version to manifest.json (the plugin repository users add to Jellyfin).
+# Builds the plugin, publishes a GitHub release with the zip and adds the version to manifest.json
+# (the plugin repository users add to Jellyfin). Start it either way:
+#   - push a tag such as v1.2.0, or
+#   - Actions > Release > Run workflow, enter the version (the tag is created on the chosen branch).
+# Release notes come from the matching "## x.y.z" section of CHANGELOG.md.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.2.0 (tag v1.2.0 is created on the selected branch)"
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -21,16 +34,36 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Work out the version
+      - name: Work out the version and release notes
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION="$VERSION.0"; fi
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Tag must look like v1.2.3"; exit 1; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            SHORT="${INPUT_VERSION#v}"
+          else
+            SHORT="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$SHORT" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then echo "::error::Version must look like 1.2.3, got '$SHORT'"; exit 1; fi
+          TAG="v$SHORT"
+          VERSION="$SHORT"; if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION="$VERSION.0"; fi
+
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists. Push the tag instead, or pick a new version."; exit 1
+          fi
+
+          # Notes: the CHANGELOG.md section for this version, else the tag message, else a link.
+          NOTES="$(awk -v v="$SHORT" 'index($0, "## " v) == 1 && (length($0) == length(v) + 3 || substr($0, length(v) + 4, 1) == " ") {f=1; next} /^## / && f {exit} f' CHANGELOG.md | sed -e '/./,$!d')"
+          if [ -z "$NOTES" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            NOTES="$(git tag -l --format='%(contents)' "$TAG" | sed '/^-----BEGIN PGP SIGNATURE-----/,$d')"
+            if [ "$NOTES" = "$(git log -1 --format=%B "$TAG")" ]; then NOTES=""; fi
+          fi
+          if [ -z "$NOTES" ]; then NOTES="Clipper $TAG"; fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/^-----BEGIN PGP SIGNATURE-----/,$d')"
-          if [ -z "$NOTES" ] || [ "$NOTES" = "$(git log -1 --format=%B "$GITHUB_REF_NAME")" ]; then NOTES="See https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"; fi
           { echo "notes<<__EOF__"; echo "$NOTES"; echo "__EOF__"; } >> "$GITHUB_OUTPUT"
+          echo "Releasing $TAG (assembly version $VERSION)"
 
       - name: Install ffmpeg (for the integration tests)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
@@ -48,6 +81,7 @@ jobs:
       - name: Package and update manifest
         env:
           BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
           NOTES: ${{ steps.version.outputs.notes }}
         run: |
@@ -55,14 +89,21 @@ jobs:
           git fetch origin "$BRANCH"
           git show "origin/$BRANCH:manifest.json" > manifest.json 2>/dev/null || echo "[]" > manifest.json
           python3 scripts/package.py --version "$VERSION" --publish-dir publish --out dist \
-            --source-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/clipper_$VERSION.zip" \
+            --source-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/clipper_$VERSION.zip" \
             --manifest manifest.json --changelog "$NOTES"
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
           NOTES: ${{ steps.version.outputs.notes }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Clipper $GITHUB_REF_NAME" --notes "$NOTES" --verify-tag
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A release made by hand in the GitHub UI: just attach the plugin zip.
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.zip --title "Clipper $TAG" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
 
       - name: Commit manifest.json
         env:

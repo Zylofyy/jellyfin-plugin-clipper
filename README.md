@@ -172,8 +172,9 @@ python3 scripts/package.py --version 1.0.0.0 --publish-dir publish --out dist
 Requires the .NET 10 SDK. The plugin compiles against Jellyfin 12.0.0 by default so it loads on every 12.x server.
 Use `-p:JellyfinVersion=12.4.0` to compile against a newer version.
 
-**Releasing:** push a tag such as `v1.1.0`. The *Release* workflow runs the tests, builds the zip, publishes a GitHub
-release and adds the version to `manifest.json`.
+**Releasing:** add a `## 1.1.0` section to [CHANGELOG.md](CHANGELOG.md), then either push a tag such as `v1.1.0` or
+open **Actions → Release → Run workflow** and enter `1.1.0`. The *Release* workflow runs the tests, builds the zip,
+publishes a GitHub release (notes taken from the changelog) and adds the version to `manifest.json`.
 
 ## How it works
 
