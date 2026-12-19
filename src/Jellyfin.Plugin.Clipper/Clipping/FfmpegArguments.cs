@@ -34,6 +34,21 @@ public enum ClipContainer
 }
 
 /// <summary>
+/// The dynamic range of a source, as far as tone-mapping is concerned.
+/// </summary>
+public enum HdrKind
+{
+    /// <summary>SDR: nothing to tone-map.</summary>
+    None,
+
+    /// <summary>PQ (SMPTE 2084): HDR10, HDR10+, Dolby Vision with an HDR10 base layer.</summary>
+    Pq,
+
+    /// <summary>HLG (ARIB STD-B67).</summary>
+    Hlg
+}
+
+/// <summary>
 /// Encoder settings used when re-encoding.
 /// </summary>
 /// <param name="Crf">x264 CRF.</param>
@@ -54,8 +69,6 @@ public static class FfmpegArguments
     /// </summary>
     public const int AllAudioTracks = -1;
 
-    private const string TonemapFilter =
-        "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
 
     private static readonly string[] _presets =
         ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"];
@@ -87,7 +100,7 @@ public static class FfmpegArguments
     /// <param name="mode">Encode or copy.</param>
     /// <param name="container">Output container.</param>
     /// <param name="audioStreamIndex">Absolute stream index of the audio track, <see cref="AllAudioTracks"/>, or null for the first track.</param>
-    /// <param name="isHdr">Whether the source video is HDR.</param>
+    /// <param name="hdr">The source's HDR transfer, tone-mapped to SDR when <see cref="EncodeSettings.TonemapHdr"/> is set.</param>
     /// <param name="settings">Encoder settings.</param>
     /// <param name="title">Title written into the file metadata.</param>
     /// <param name="comment">Comment written into the file metadata.</param>
@@ -100,7 +113,7 @@ public static class FfmpegArguments
         ClipMode mode,
         ClipContainer container,
         int? audioStreamIndex,
-        bool isHdr,
+        HdrKind hdr,
         EncodeSettings settings,
         string title,
         string comment,
@@ -127,7 +140,7 @@ public static class FfmpegArguments
         }
         else
         {
-            args.AddRange(["-vf", VideoFilter(settings.MaxHeight, isHdr && settings.TonemapHdr)]);
+            args.AddRange(["-vf", VideoFilter(settings.MaxHeight, settings.TonemapHdr ? hdr : HdrKind.None)]);
             args.AddRange(
             [
                 "-c:v", "libx264",
@@ -164,14 +177,14 @@ public static class FfmpegArguments
     /// <param name="inputPath">Source file.</param>
     /// <param name="seconds">Position of the frame.</param>
     /// <param name="width">Output width.</param>
-    /// <param name="tonemap">Whether to tone-map HDR to SDR.</param>
+    /// <param name="tonemap">The HDR transfer to tone-map from, or <see cref="HdrKind.None"/>.</param>
     /// <returns>The argument list.</returns>
-    public static IReadOnlyList<string> Frame(string inputPath, double seconds, int width, bool tonemap)
+    public static IReadOnlyList<string> Frame(string inputPath, double seconds, int width, HdrKind tonemap)
     {
         var filter = "scale=" + Math.Clamp(width, 64, 1920).ToString(CultureInfo.InvariantCulture) + ":-2";
-        if (tonemap)
+        if (tonemap != HdrKind.None)
         {
-            filter += "," + TonemapFilter;
+            filter += "," + TonemapFilter(tonemap);
         }
 
         filter += ",format=yuv420p";
@@ -193,9 +206,9 @@ public static class FfmpegArguments
     /// <param name="startSeconds">Preview start.</param>
     /// <param name="durationSeconds">Preview length.</param>
     /// <param name="audioStreamIndex">Audio selection, see <see cref="Clip"/>.</param>
-    /// <param name="tonemap">Whether to tone-map HDR to SDR.</param>
+    /// <param name="tonemap">The HDR transfer to tone-map from, or <see cref="HdrKind.None"/>.</param>
     /// <returns>The argument list.</returns>
-    public static IReadOnlyList<string> Preview(string inputPath, double startSeconds, double durationSeconds, int? audioStreamIndex, bool tonemap)
+    public static IReadOnlyList<string> Preview(string inputPath, double startSeconds, double durationSeconds, int? audioStreamIndex, HdrKind tonemap)
     {
         var args = new List<string>
         {
@@ -242,7 +255,17 @@ public static class FfmpegArguments
         }
     }
 
-    private static string VideoFilter(int maxHeight, bool tonemap)
+    /// <summary>
+    /// Software HDR to SDR tone-mapping. The colour properties are stamped on the frames first: zscale refuses to
+    /// convert ("no path between colorspaces") when a source, or the ffmpeg build, does not carry them through.
+    /// </summary>
+    /// <param name="hdr">The source transfer.</param>
+    /// <returns>The filter chain.</returns>
+    internal static string TonemapFilter(HdrKind hdr)
+        => "setparams=color_primaries=bt2020:color_trc=" + (hdr == HdrKind.Hlg ? "arib-std-b67" : "smpte2084") + ":colorspace=bt2020nc:range=tv,"
+            + "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
+
+    private static string VideoFilter(int maxHeight, HdrKind tonemap)
     {
         var filters = new List<string>();
         if (maxHeight > 0)
@@ -253,9 +276,9 @@ public static class FfmpegArguments
             filters.Add("scale=-2:'trunc(min(ih," + h + ")/2)*2'");
         }
 
-        if (tonemap)
+        if (tonemap != HdrKind.None)
         {
-            filters.Add(TonemapFilter);
+            filters.Add(TonemapFilter(tonemap));
         }
 
         filters.Add("format=yuv420p");

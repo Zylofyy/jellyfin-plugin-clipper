@@ -216,16 +216,15 @@ public sealed class ClipJobManager : IDisposable
             var duration = Math.Max(spec.DurationSeconds, 0.001);
 
             Task<FfmpegResult> Encode(EncodeSettings s) => _ffmpeg.RunAsync(
-                FfmpegArguments.Clip(spec.InputPath, spec.StartSeconds, spec.DurationSeconds, spec.Mode, container, spec.AudioStreamIndex, spec.IsHdr, s, spec.Title, comment, tempFile),
+                FfmpegArguments.Clip(spec.InputPath, spec.StartSeconds, spec.DurationSeconds, spec.Mode, container, spec.AudioStreamIndex, spec.Hdr, s, spec.Title, comment, tempFile),
                 seconds => job.Progress = Math.Clamp(seconds / duration, 0, 0.99),
                 job.Cancellation.Token);
 
             var result = await Encode(settings).ConfigureAwait(false);
 
-            if (!result.Success && spec.Mode == ClipMode.Encode && spec.IsHdr && settings.TonemapHdr)
+            if (!result.Success && spec.Mode == ClipMode.Encode && spec.Hdr != HdrKind.None && settings.TonemapHdr)
             {
-                // Tone-mapping needs tagged colour metadata (some Dolby Vision profiles have none) and a zscale-enabled
-                // ffmpeg. A washed-out clip beats no clip.
+                // Tone-mapping needs an ffmpeg built with zscale (jellyfin-ffmpeg has it). A washed-out clip beats no clip.
                 _logger.LogWarning("Clipper: tone-mapping failed for {Path}, retrying without it: {Error}", spec.InputPath, LastLine(result.ErrorOutput));
                 job.Progress = 0;
                 result = await Encode(settings with { TonemapHdr = false }).ConfigureAwait(false);

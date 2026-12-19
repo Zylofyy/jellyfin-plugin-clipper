@@ -56,8 +56,8 @@ public sealed class ClipSpec
     /// <summary>Gets the audio selection (see <see cref="FfmpegArguments.Clip"/>).</summary>
     public int? AudioStreamIndex { get; init; }
 
-    /// <summary>Gets a value indicating whether the source is HDR.</summary>
-    public bool IsHdr { get; init; }
+    /// <summary>Gets the HDR transfer of the source.</summary>
+    public HdrKind Hdr { get; init; }
 
     /// <summary>Gets the library folder the clip goes into.</summary>
     public required string LibraryLocation { get; init; }

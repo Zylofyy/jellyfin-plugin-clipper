@@ -11,7 +11,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Clip_Encode_SeeksOnInputAndEncodesH264()
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 61.3, 10.5, ClipMode.Encode, ClipContainer.Mp4, 2, false, _settings, "T", "C", "/out.mp4");
+        var args = FfmpegArguments.Clip("/in.mkv", 61.3, 10.5, ClipMode.Encode, ClipContainer.Mp4, 2, HdrKind.None, _settings, "T", "C", "/out.mp4");
 
         Assert.True(IndexOf(args, "-ss") < IndexOf(args, "-i"), "-ss must come before -i for fast seeking");
         Assert.Equal("61.3", After(args, "-ss"));
@@ -29,18 +29,29 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Clip_Encode_TonemapsHdrOnlyWhenEnabled()
     {
-        var on = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, true, _settings, "T", "C", "/o.mp4");
-        var off = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, true, _settings with { TonemapHdr = false }, "T", "C", "/o.mp4");
+        var on = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, HdrKind.Pq, _settings, "T", "C", "/o.mp4");
+        var off = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, HdrKind.Pq, _settings with { TonemapHdr = false }, "T", "C", "/o.mp4");
 
         Assert.Contains("tonemap", After(on, "-vf"));
         Assert.DoesNotContain("tonemap", After(off, "-vf"));
         Assert.EndsWith("format=yuv420p", After(off, "-vf"));
     }
 
+    [Theory]
+    [InlineData(HdrKind.Pq, "color_trc=smpte2084")]
+    [InlineData(HdrKind.Hlg, "color_trc=arib-std-b67")]
+    public void TonemapFilter_StampsTheSourceTransfer(HdrKind hdr, string expected)
+    {
+        var filter = FfmpegArguments.TonemapFilter(hdr);
+
+        Assert.StartsWith("setparams=color_primaries=bt2020:", filter);
+        Assert.Contains(expected, filter);
+    }
+
     [Fact]
     public void Clip_Encode_NoScalingWhenMaxHeightIsZero()
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, false, _settings with { MaxHeight = 0 }, "T", "C", "/o.mp4");
+        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, HdrKind.None, _settings with { MaxHeight = 0 }, "T", "C", "/o.mp4");
 
         Assert.Equal("format=yuv420p", After(args, "-vf"));
     }
@@ -51,7 +62,7 @@ public class FfmpegArgumentsTests
     [InlineData("", "veryfast")]
     public void Clip_Encode_NormalizesPreset(string preset, string expected)
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, false, _settings with { Preset = preset }, "T", "C", "/o.mp4");
+        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, HdrKind.None, _settings with { Preset = preset }, "T", "C", "/o.mp4");
 
         Assert.Equal(expected, After(args, "-preset"));
     }
@@ -62,7 +73,7 @@ public class FfmpegArgumentsTests
     [InlineData(3, "0:3")]
     public void Clip_MapsAudioSelection(int? audio, string expectedMap)
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Copy, ClipContainer.Mkv, audio, false, _settings, "T", "C", "/o.mkv");
+        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Copy, ClipContainer.Mkv, audio, HdrKind.None, _settings, "T", "C", "/o.mkv");
 
         Assert.Contains(expectedMap, args);
     }
@@ -70,7 +81,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Clip_CopyToMkv_KeepsSubtitlesAndFonts()
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Copy, ClipContainer.Mkv, -1, false, _settings, "T", "C", "/o.mkv");
+        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Copy, ClipContainer.Mkv, -1, HdrKind.None, _settings, "T", "C", "/o.mkv");
 
         Assert.Equal("copy", After(args, "-c"));
         Assert.Contains("0:s?", args);
@@ -82,7 +93,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Clip_CopyToMp4_DropsSubtitles()
     {
-        var args = FfmpegArguments.Clip("/in.mp4", 0, 5, ClipMode.Copy, ClipContainer.Mp4, null, false, _settings, "T", "C", "/o.mp4");
+        var args = FfmpegArguments.Clip("/in.mp4", 0, 5, ClipMode.Copy, ClipContainer.Mp4, null, HdrKind.None, _settings, "T", "C", "/o.mp4");
 
         Assert.DoesNotContain("0:s?", args);
         Assert.Equal("mp4", After(args, "-f"));
@@ -104,7 +115,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Clip_PutsMetadataInSeparateArguments()
     {
-        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, false, _settings, "A \"quoted\" title; $(x)", "C", "/o.mp4");
+        var args = FfmpegArguments.Clip("/in.mkv", 0, 5, ClipMode.Encode, ClipContainer.Mp4, null, HdrKind.None, _settings, "A \"quoted\" title; $(x)", "C", "/o.mp4");
 
         Assert.Contains("title=A \"quoted\" title; $(x)", args);
     }
@@ -112,7 +123,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Preview_UsesSingleAudioTrackAndFragmentedMp4()
     {
-        var args = FfmpegArguments.Preview("/in.mkv", 10, 20, -1, false);
+        var args = FfmpegArguments.Preview("/in.mkv", 10, 20, -1, HdrKind.None);
 
         Assert.Contains("0:a:0?", args);
         Assert.DoesNotContain("0:a?", args);
@@ -123,7 +134,7 @@ public class FfmpegArgumentsTests
     [Fact]
     public void Frame_GrabsOneJpeg()
     {
-        var args = FfmpegArguments.Frame("/in.mkv", 12.345, 480, false);
+        var args = FfmpegArguments.Frame("/in.mkv", 12.345, 480, HdrKind.None);
 
         Assert.Equal("12.345", After(args, "-ss"));
         Assert.Equal("1", After(args, "-frames:v"));

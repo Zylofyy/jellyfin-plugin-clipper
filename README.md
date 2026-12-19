@@ -142,7 +142,7 @@ Clips go into a folder inside the chosen library (`Saved Clips` by default):
 | x264 preset / CRF | veryfast / 20 | For *Precise* clips. |
 | Maximum height | 1080 | Larger sources are scaled down. 0 = keep the source size. |
 | Audio bitrate | 192 kbps | AAC stereo. |
-| Tone-map HDR | on | Software tone-mapping (zscale) of HDR sources for clips, previews and thumbnails. Falls back to no tone-mapping if the source lacks colour metadata. |
+| Tone-map HDR | on | Software tone-mapping (zscale, PQ and HLG) of HDR sources for clips, previews and thumbnails. Falls back to no tone-mapping if the ffmpeg build cannot do it. |
 | Clips encoded at once | 1 | Further clips wait in a queue. |
 | Edit index.html | on | Fallback injection when File Transformation is not installed. |
 

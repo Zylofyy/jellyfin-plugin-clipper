@@ -193,7 +193,7 @@ public class ClipperController : ControllerBase
             AudioTracks = audioTracks,
             Targets = GetTargets(user).Select(t => t.Dto).ToList(),
             SuggestedTitle = source.DisplayName + " clip",
-            IsHdr = source.IsHdr,
+            IsHdr = source.Hdr != HdrKind.None,
             Defaults = new ClipDefaultsDto
             {
                 LeadSeconds = Math.Max(0, config.DefaultLeadSeconds),
@@ -232,7 +232,7 @@ public class ClipperController : ControllerBase
         }
 
         var position = Math.Max(0, source.DurationSeconds > 0 ? Math.Min(seconds, source.DurationSeconds - 0.05) : seconds);
-        var tonemap = source.IsHdr && Config.TonemapHdr;
+        var tonemap = Config.TonemapHdr ? source.Hdr : HdrKind.None;
 
         try
         {
@@ -241,10 +241,10 @@ public class ClipperController : ControllerBase
             {
                 bytes = await _ffmpeg.CaptureAsync(FfmpegArguments.Frame(source.Path, position, width, tonemap), TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
             }
-            catch (FfmpegException) when (tonemap)
+            catch (FfmpegException) when (tonemap != HdrKind.None)
             {
-                // Untagged HDR or an ffmpeg without zscale: fall back to an un-tone-mapped frame.
-                bytes = await _ffmpeg.CaptureAsync(FfmpegArguments.Frame(source.Path, position, width, false), TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
+                // An ffmpeg without zscale: fall back to an un-tone-mapped frame.
+                bytes = await _ffmpeg.CaptureAsync(FfmpegArguments.Frame(source.Path, position, width, HdrKind.None), TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
             }
 
             if (bytes.Length == 0)
@@ -294,7 +294,7 @@ public class ClipperController : ControllerBase
         }
 
         var audio = ValidateAudio(source, audioStreamIndex);
-        var tonemap = source.IsHdr && Config.TonemapHdr;
+        var tonemap = Config.TonemapHdr ? source.Hdr : HdrKind.None;
 
         HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
         Response.ContentType = "video/mp4";
@@ -303,11 +303,11 @@ public class ClipperController : ControllerBase
         var (exitCode, written) = await _ffmpeg.StreamAsync(
             FfmpegArguments.Preview(source.Path, start, end - start, audio, tonemap), Response.Body, HttpContext.RequestAborted).ConfigureAwait(false);
 
-        if (exitCode != 0 && written == 0 && tonemap && !HttpContext.RequestAborted.IsCancellationRequested)
+        if (exitCode != 0 && written == 0 && tonemap != HdrKind.None && !HttpContext.RequestAborted.IsCancellationRequested)
         {
             // Nothing was sent yet, so retry without tone-mapping (see GetFrame).
             await _ffmpeg.StreamAsync(
-                FfmpegArguments.Preview(source.Path, start, end - start, audio, false), Response.Body, HttpContext.RequestAborted).ConfigureAwait(false);
+                FfmpegArguments.Preview(source.Path, start, end - start, audio, HdrKind.None), Response.Body, HttpContext.RequestAborted).ConfigureAwait(false);
         }
 
         return new EmptyResult();
@@ -363,7 +363,7 @@ public class ClipperController : ControllerBase
             Title = title,
             Mode = ParseMode(request.Mode ?? config.DefaultMode),
             AudioStreamIndex = ValidateAudio(source, request.AudioStreamIndex),
-            IsHdr = source.IsHdr,
+            Hdr = source.Hdr,
             LibraryLocation = target.Location,
             LibraryName = target.Dto.LibraryName,
             FolderPerClip = target.FolderPerClip
@@ -571,8 +571,20 @@ public class ClipperController : ControllerBase
             info.Path,
             DisplayName(item),
             runTimeTicks / (double)TimeSpan.TicksPerSecond,
-            string.Equals(video?.VideoRange.ToString(), "HDR", StringComparison.OrdinalIgnoreCase));
+            GetHdrKind(video));
         return true;
+    }
+
+    private static HdrKind GetHdrKind(MediaStream? video)
+    {
+        if (video is null || !string.Equals(video.VideoRange.ToString(), "HDR", StringComparison.OrdinalIgnoreCase))
+        {
+            return HdrKind.None;
+        }
+
+        var isHlg = string.Equals(video.ColorTransfer, "arib-std-b67", StringComparison.OrdinalIgnoreCase)
+            || video.VideoRangeType.ToString().Contains("HLG", StringComparison.OrdinalIgnoreCase);
+        return isHlg ? HdrKind.Hlg : HdrKind.Pq;
     }
 
     private List<(ClipTargetDto Dto, string Location, bool FolderPerClip)> GetTargets(User user)
@@ -632,5 +644,5 @@ public class ClipperController : ControllerBase
         return targets;
     }
 
-    private sealed record ResolvedSource(MediaSourceInfo Info, string Path, string DisplayName, double DurationSeconds, bool IsHdr);
+    private sealed record ResolvedSource(MediaSourceInfo Info, string Path, string DisplayName, double DurationSeconds, HdrKind Hdr);
 }

@@ -44,7 +44,7 @@ public sealed class FfmpegIntegrationTests : IDisposable
         var source = await CreateSourceAsync(sourceExt);
         var output = Path.Combine(_dir, "clip" + FfmpegArguments.Extension(container));
 
-        var args = FfmpegArguments.Clip(source, 4.2, 3.5, mode, container, FfmpegArguments.AllAudioTracks, false, _settings, "Test", "Comment", output);
+        var args = FfmpegArguments.Clip(source, 4.2, 3.5, mode, container, FfmpegArguments.AllAudioTracks, HdrKind.None, _settings, "Test", "Comment", output);
         var (code, stdout, stderr) = await RunAsync(args);
 
         Assert.True(code == 0, stderr);
@@ -61,13 +61,16 @@ public sealed class FfmpegIntegrationTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task Clip_EncodeWithTonemapAndSingleAudioTrack()
+    [Theory]
+    [InlineData(true, HdrKind.Pq)]
+    [InlineData(true, HdrKind.Hlg)]
+    [InlineData(false, HdrKind.Pq)] // colour tags missing: the filter chain must still work
+    public async Task Clip_EncodeWithTonemapAndSingleAudioTrack(bool hdrTagged, HdrKind hdr)
     {
-        var source = await CreateSourceAsync("mkv", hdrTagged: true);
+        var source = await CreateSourceAsync("mkv", hdrTagged);
         var output = Path.Combine(_dir, "hdr.mp4");
 
-        var args = FfmpegArguments.Clip(source, 1, 1, ClipMode.Encode, ClipContainer.Mp4, 1, true, _settings, "T", "C", output);
+        var args = FfmpegArguments.Clip(source, 1, 1, ClipMode.Encode, ClipContainer.Mp4, 1, hdr, _settings, "T", "C", output);
         var (code, _, stderr) = await RunAsync(args);
 
         Assert.True(code == 0, stderr);
@@ -78,7 +81,7 @@ public sealed class FfmpegIntegrationTests : IDisposable
     public async Task Frame_WritesAJpeg()
     {
         var source = await CreateSourceAsync("mkv");
-        var (code, stdout, stderr) = await RunAsync(FfmpegArguments.Frame(source, 2.5, 160, false), binaryStdout: true);
+        var (code, stdout, stderr) = await RunAsync(FfmpegArguments.Frame(source, 2.5, 160, HdrKind.Pq), binaryStdout: true);
 
         Assert.True(code == 0, stderr);
         Assert.StartsWith("\u00FF\u00D8", stdout); // JPEG SOI marker
@@ -88,7 +91,7 @@ public sealed class FfmpegIntegrationTests : IDisposable
     public async Task Preview_StreamsFragmentedMp4()
     {
         var source = await CreateSourceAsync("mkv");
-        var (code, stdout, stderr) = await RunAsync(FfmpegArguments.Preview(source, 1, 2, null, false), binaryStdout: true);
+        var (code, stdout, stderr) = await RunAsync(FfmpegArguments.Preview(source, 1, 2, null, HdrKind.Hlg), binaryStdout: true);
 
         Assert.True(code == 0, stderr);
         Assert.Contains("ftyp", stdout[..64]);
