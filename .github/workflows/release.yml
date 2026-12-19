@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag like v1.2.0 to build the plugin, publish a GitHub release with the zip
+# and add the version to manifest.json (the plugin repository users add to Jellyfin).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Work out the version
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION="$VERSION.0"; fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Tag must look like v1.2.3"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/^-----BEGIN PGP SIGNATURE-----/,$d')"
+          if [ -z "$NOTES" ] || [ "$NOTES" = "$(git log -1 --format=%B "$GITHUB_REF_NAME")" ]; then NOTES="See https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"; fi
+          { echo "notes<<__EOF__"; echo "$NOTES"; echo "__EOF__"; } >> "$GITHUB_OUTPUT"
+
+      - name: Install ffmpeg (for the integration tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Publish
+        run: >
+          dotnet publish src/Jellyfin.Plugin.Clipper -c Release -o publish
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:AssemblyVersion=${{ steps.version.outputs.version }}
+          -p:FileVersion=${{ steps.version.outputs.version }}
+
+      - name: Package and update manifest
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ steps.version.outputs.notes }}
+        run: |
+          # Start from the default branch's manifest so earlier releases are kept.
+          git fetch origin "$BRANCH"
+          git show "origin/$BRANCH:manifest.json" > manifest.json 2>/dev/null || echo "[]" > manifest.json
+          python3 scripts/package.py --version "$VERSION" --publish-dir publish --out dist \
+            --source-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/clipper_$VERSION.zip" \
+            --manifest manifest.json --changelog "$NOTES"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ steps.version.outputs.notes }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Clipper $GITHUB_REF_NAME" --notes "$NOTES" --verify-tag
+
+      - name: Commit manifest.json
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp manifest.json /tmp/manifest.json
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          cp /tmp/manifest.json manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Add $VERSION to manifest.json"
+          git push origin "$BRANCH"

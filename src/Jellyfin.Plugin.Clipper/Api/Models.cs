@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+
+namespace Jellyfin.Plugin.Clipper.Api;
+
+/// <summary>
+/// Whether the current user can create clips.
+/// </summary>
+public sealed class ClipperStatusDto
+{
+    /// <summary>Gets a value indicating whether the user may create clips.</summary>
+    public bool CanClip { get; init; }
+
+    /// <summary>Gets the plugin version.</summary>
+    public string Version { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Everything the clip dialog needs for the item currently playing.
+/// </summary>
+public sealed class ClipContextDto
+{
+    /// <summary>Gets the item id.</summary>
+    public Guid ItemId { get; init; }
+
+    /// <summary>Gets the display name of the item.</summary>
+    public string ItemName { get; init; } = string.Empty;
+
+    /// <summary>Gets the media source (version) being played.</summary>
+    public string? MediaSourceId { get; init; }
+
+    /// <summary>Gets the duration in seconds.</summary>
+    public double DurationSeconds { get; init; }
+
+    /// <summary>Gets the playback position reported by the client's session, in seconds.</summary>
+    public double? PositionSeconds { get; init; }
+
+    /// <summary>Gets the audio stream being played.</summary>
+    public int? AudioStreamIndex { get; init; }
+
+    /// <summary>Gets the audio tracks of the item.</summary>
+    public IReadOnlyList<AudioTrackDto> AudioTracks { get; init; } = Array.Empty<AudioTrackDto>();
+
+    /// <summary>Gets the libraries the clip can be saved to.</summary>
+    public IReadOnlyList<ClipTargetDto> Targets { get; init; } = Array.Empty<ClipTargetDto>();
+
+    /// <summary>Gets a suggested clip title.</summary>
+    public string SuggestedTitle { get; init; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the source is HDR.</summary>
+    public bool IsHdr { get; init; }
+
+    /// <summary>Gets the defaults configured by the administrator.</summary>
+    public ClipDefaultsDto Defaults { get; init; } = new();
+}
+
+/// <summary>
+/// An audio track.
+/// </summary>
+public sealed class AudioTrackDto
+{
+    /// <summary>Gets the stream index.</summary>
+    public int Index { get; init; }
+
+    /// <summary>Gets the display title.</summary>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether this is the default track.</summary>
+    public bool IsDefault { get; init; }
+}
+
+/// <summary>
+/// A place a clip can be saved to.
+/// </summary>
+public sealed class ClipTargetDto
+{
+    /// <summary>Gets the target id ("libraryId:locationIndex").</summary>
+    public string Id { get; init; } = string.Empty;
+
+    /// <summary>Gets the library name.</summary>
+    public string LibraryName { get; init; } = string.Empty;
+
+    /// <summary>Gets the library type.</summary>
+    public string? CollectionType { get; init; }
+
+    /// <summary>Gets the folder the clip will be written to (administrators only).</summary>
+    public string? Path { get; init; }
+
+    /// <summary>Gets the label shown in the dropdown.</summary>
+    public string Label { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Defaults configured by the administrator.
+/// </summary>
+public sealed class ClipDefaultsDto
+{
+    /// <summary>Gets the seconds before the current position the clip starts at.</summary>
+    public int LeadSeconds { get; init; }
+
+    /// <summary>Gets the default clip length.</summary>
+    public int LengthSeconds { get; init; }
+
+    /// <summary>Gets the maximum clip length (0 = unlimited).</summary>
+    public int MaxLengthSeconds { get; init; }
+
+    /// <summary>Gets the default mode ("encode" or "copy").</summary>
+    public string Mode { get; init; } = "encode";
+}
+
+/// <summary>
+/// Request to create a clip.
+/// </summary>
+public sealed class CreateClipRequestDto
+{
+    /// <summary>Gets or sets the source item.</summary>
+    public Guid ItemId { get; set; }
+
+    /// <summary>Gets or sets the media source (version).</summary>
+    public string? MediaSourceId { get; set; }
+
+    /// <summary>Gets or sets the clip start in seconds.</summary>
+    public double StartSeconds { get; set; }
+
+    /// <summary>Gets or sets the clip end in seconds.</summary>
+    public double EndSeconds { get; set; }
+
+    /// <summary>Gets or sets the clip title.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Gets or sets the target id from <see cref="ClipTargetDto.Id"/>.</summary>
+    public string? TargetId { get; set; }
+
+    /// <summary>Gets or sets the mode ("encode" or "copy").</summary>
+    public string? Mode { get; set; }
+
+    /// <summary>Gets or sets the audio stream index, -1 for every track, null for the first track.</summary>
+    public int? AudioStreamIndex { get; set; }
+}
+
+/// <summary>
+/// State of a clip job.
+/// </summary>
+public sealed class ClipJobDto
+{
+    /// <summary>Gets the job id.</summary>
+    public Guid Id { get; init; }
+
+    /// <summary>Gets the state: Queued, Running, Completed, Failed or Cancelled.</summary>
+    public string State { get; init; } = string.Empty;
+
+    /// <summary>Gets the progress, 0 to 1.</summary>
+    public double Progress { get; init; }
+
+    /// <summary>Gets the clip title.</summary>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>Gets the library name.</summary>
+    public string LibraryName { get; init; } = string.Empty;
+
+    /// <summary>Gets the error of a failed job.</summary>
+    public string? Error { get; init; }
+
+    /// <summary>Gets the saved file name.</summary>
+    public string? FileName { get; init; }
+
+    /// <summary>Gets the saved file path (administrators only).</summary>
+    public string? OutputPath { get; init; }
+
+    /// <summary>Gets the position in the queue, 0 when not queued.</summary>
+    public int QueuePosition { get; init; }
+
+    /// <summary>Gets the creation time.</summary>
+    public DateTime CreatedUtc { get; init; }
+}

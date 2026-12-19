@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Clipper</title>
+</head>
+<body>
+    <div id="ClipperConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="ClipperConfigForm">
+                    <div class="verticalSection">
+                        <div class="sectionTitleContainer flex align-items-center">
+                            <h2 class="sectionTitle">Clipper</h2>
+                        </div>
+                        <p>Adds a <span class="material-icons content_cut" aria-hidden="true" style="font-size:1.1em;vertical-align:-3px;"></span> button to the video player for cutting clips out of whatever is playing and saving them to a library.</p>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Access</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AllowNonAdminUsers" type="checkbox" is="emby-checkbox" />
+                                <span>Allow users who are not administrators to create clips</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">They can only clip items they can watch, and only save to libraries they have access to.</div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Where clips are saved</h3>
+                        <div class="fieldDescription" style="margin-bottom:1em;">Libraries users can pick from. Leave everything unticked to offer every movie, home video, music video and mixed library.</div>
+                        <div id="ClipperLibraries" class="checkboxList paperList" style="padding:.5em 1em;margin-bottom:1.5em;">Loading…</div>
+
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="ClipsFolderName">Clips folder</label>
+                            <input id="ClipsFolderName" type="text" is="emby-input" />
+                            <div class="fieldDescription">Folder inside the library the clips are written to, e.g. <code>Saved Clips</code> or <code>Saved Clips/Favorites</code>. Leave empty for the library root. In movie libraries each clip gets its own sub-folder.<br>Jellyfin treats folders named <code>Clips</code>, <code>Extras</code>, <code>Trailers</code>, <code>Scenes</code>, <code>Shorts</code>, <code>Featurettes</code>, <code>Samples</code>, <code>Interviews</code>, <code>Other</code>, … as extras and hides their videos, so such names get "Saved " put in front of them.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="WriteNfo" type="checkbox" is="emby-checkbox" />
+                                <span>Write an .nfo file with the clip title</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Keeps the exact title (including characters that are not allowed in file names) and tags the item "Clip".</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="FullScanAfterClip" type="checkbox" is="emby-checkbox" />
+                                <span>Run a full library scan after each clip</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">By default only the folder the clip was saved to is refreshed, so the clip shows up within seconds. (The first clip saved into a library that was empty at its last scan always triggers a library scan.)</div>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Clip dialog defaults</h3>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DefaultLeadSeconds">Start this many seconds before the current position</label>
+                            <input id="DefaultLeadSeconds" type="number" min="0" max="3600" step="1" is="emby-input" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="DefaultClipLengthSeconds">Default clip length (seconds)</label>
+                            <input id="DefaultClipLengthSeconds" type="number" min="1" max="36000" step="1" is="emby-input" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MaxClipLengthSeconds">Maximum clip length (seconds)</label>
+                            <input id="MaxClipLengthSeconds" type="number" min="0" step="1" is="emby-input" />
+                            <div class="fieldDescription">0 means no limit.</div>
+                        </div>
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="DefaultMode">Default quality</label>
+                            <select is="emby-select" id="DefaultMode" class="emby-select-withcolor emby-select">
+                                <option value="encode">Precise: re-encode to MP4 (H.264/AAC)</option>
+                                <option value="copy">Fast: copy original streams (cuts at keyframes)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Encoding</h3>
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="VideoPreset">x264 preset</label>
+                            <select is="emby-select" id="VideoPreset" class="emby-select-withcolor emby-select">
+                                <option value="ultrafast">ultrafast</option>
+                                <option value="superfast">superfast</option>
+                                <option value="veryfast">veryfast</option>
+                                <option value="faster">faster</option>
+                                <option value="fast">fast</option>
+                                <option value="medium">medium</option>
+                                <option value="slow">slow</option>
+                            </select>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="VideoCrf">Quality (CRF, lower is better)</label>
+                            <input id="VideoCrf" type="number" min="0" max="51" step="1" is="emby-input" />
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MaxVideoHeight">Maximum height (pixels)</label>
+                            <input id="MaxVideoHeight" type="number" min="0" step="1" is="emby-input" />
+                            <div class="fieldDescription">Larger sources are scaled down, e.g. 1080. 0 keeps the source resolution.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="AudioBitrateKbps">Audio bitrate (kbps)</label>
+                            <input id="AudioBitrateKbps" type="number" min="32" max="640" step="1" is="emby-input" />
+                        </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="TonemapHdr" type="checkbox" is="emby-checkbox" />
+                                <span>Tone-map HDR to SDR</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Applies to re-encoded clips, previews and thumbnails.</div>
+                        </div>
+                        <div class="inputContainer">
+                            <label class="inputLabel inputLabelUnfocused" for="MaxConcurrentJobs">Clips encoded at the same time</label>
+                            <input id="MaxConcurrentJobs" type="number" min="1" max="8" step="1" is="emby-input" />
+                        </div>
+                    </div>
+
+                    <div class="verticalSection">
+                        <h3 class="sectionTitle">Web client</h3>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="InjectIntoIndexHtml" type="checkbox" is="emby-checkbox" />
+                                <span>Add the clip button by editing jellyfin-web's index.html</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Only used when the File Transformation plugin is not installed (which adds the button without touching any files). Takes effect after a server restart.</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'd397c4b8-86c9-41bf-af83-6f43ce3f36d4';
+                var page = document.querySelector('#ClipperConfigPage');
+                var eligible = ['movies', 'homevideos', 'musicvideos', 'mixed', '', null, undefined];
+                var checkboxes = ['AllowNonAdminUsers', 'WriteNfo', 'FullScanAfterClip', 'TonemapHdr', 'InjectIntoIndexHtml'];
+                var numbers = ['DefaultLeadSeconds', 'DefaultClipLengthSeconds', 'MaxClipLengthSeconds', 'VideoCrf', 'MaxVideoHeight', 'AudioBitrateKbps', 'MaxConcurrentJobs'];
+                var texts = ['ClipsFolderName', 'DefaultMode', 'VideoPreset'];
+
+                function escapeHtml(text) {
+                    return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                    });
+                }
+
+                function normalizeId(id) {
+                    return String(id || '').replace(/-/g, '').toLowerCase();
+                }
+
+                function renderLibraries(folders, allowed) {
+                    var allowedIds = (allowed || []).map(normalizeId);
+                    var html = folders.filter(function (f) {
+                        return eligible.indexOf(f.CollectionType) !== -1;
+                    }).map(function (f) {
+                        var checked = allowedIds.indexOf(normalizeId(f.ItemId)) !== -1 ? ' checked' : '';
+                        var type = f.CollectionType || 'mixed';
+                        return '<label class="emby-checkbox-label" style="display:flex;margin:.4em 0;">' +
+                            '<input type="checkbox" is="emby-checkbox" class="clipperLibrary" data-id="' + escapeHtml(f.ItemId) + '"' + checked + ' />' +
+                            '<span>' + escapeHtml(f.Name) + ' <span style="opacity:.6;font-size:.9em;">(' + escapeHtml(type) + ')</span></span></label>';
+                    }).join('');
+                    page.querySelector('#ClipperLibraries').innerHTML = html || '<div class="fieldDescription">No movie, home video, music video or mixed libraries found.</div>';
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    Promise.all([ApiClient.getPluginConfiguration(pluginId), ApiClient.getVirtualFolders()]).then(function (results) {
+                        var config = results[0];
+                        checkboxes.forEach(function (key) { page.querySelector('#' + key).checked = !!config[key]; });
+                        numbers.forEach(function (key) { page.querySelector('#' + key).value = config[key]; });
+                        texts.forEach(function (key) { page.querySelector('#' + key).value = config[key] || ''; });
+                        renderLibraries(results[1] || [], config.AllowedLibraryIds);
+                        Dashboard.hideLoadingMsg();
+                    }).catch(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#ClipperConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        checkboxes.forEach(function (key) { config[key] = page.querySelector('#' + key).checked; });
+                        numbers.forEach(function (key) {
+                            var value = parseInt(page.querySelector('#' + key).value, 10);
+                            if (!isNaN(value)) config[key] = value;
+                        });
+                        texts.forEach(function (key) { config[key] = page.querySelector('#' + key).value; });
+                        config.AllowedLibraryIds = Array.prototype.map.call(page.querySelectorAll('.clipperLibrary:checked'), function (el) {
+                            return el.getAttribute('data-id');
+                        });
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    }).catch(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

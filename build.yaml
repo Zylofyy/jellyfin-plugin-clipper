@@ -1,0 +1,13 @@
+---
+name: "Clipper"
+guid: "d397c4b8-86c9-41bf-af83-6f43ce3f36d4"
+targetAbi: "12.0.0.0"
+framework: "net10.0"
+category: "General"
+overview: "Cut clips out of whatever you are watching and save them to a library"
+description: >
+  Adds a Create clip button to the web video player. Pick the clip range on a timeline that
+  starts around the current playback position, give it a title, choose the library to save it to
+  and the server cuts it with ffmpeg (frame-accurate H.264 re-encode or instant stream copy).
+artifacts:
+  - "Jellyfin.Plugin.Clipper.dll"

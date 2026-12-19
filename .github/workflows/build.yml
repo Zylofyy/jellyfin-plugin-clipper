@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install ffmpeg (for the integration tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Check it still compiles against the newest Jellyfin 12.x
+        run: dotnet build src/Jellyfin.Plugin.Clipper -c Release -p:JellyfinVersion=12.4.0 -o /tmp/latest
+
+      - name: Publish
+        run: dotnet publish src/Jellyfin.Plugin.Clipper -c Release -o publish
+
+      - name: Package
+        run: python3 scripts/package.py --version 0.0.0.0 --publish-dir publish --out dist --changelog "CI build ${GITHUB_SHA::7}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipper-${{ github.sha }}
+          path: dist/*.zip
