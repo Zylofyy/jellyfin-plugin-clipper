@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.Clipper.Chapters;
 using Jellyfin.Plugin.Clipper.Clipping;
 using Jellyfin.Plugin.Clipper.Web;
 using MediaBrowser.Controller;
@@ -17,6 +18,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<FfmpegRunner>();
         serviceCollection.AddSingleton<ClipJobManager>();
+        serviceCollection.AddSingleton<ChapterStore>();
+        serviceCollection.AddSingleton<PreviewCache>();
         serviceCollection.AddTransient<IStartupFilter, ClientScriptStartupFilter>();
         serviceCollection.AddHostedService<LegacyScriptTagCleanup>();
     }

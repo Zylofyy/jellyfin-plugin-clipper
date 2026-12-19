@@ -200,15 +200,17 @@ public static class FfmpegArguments
     }
 
     /// <summary>
-    /// Builds the arguments for a small, fast, fragmented MP4 preview written to stdout.
+    /// Builds the arguments for a small, fast preview MP4 file. Keyframes every half second and the index at the
+    /// front of the file let browsers scrub through it smoothly.
     /// </summary>
     /// <param name="inputPath">Source file.</param>
     /// <param name="startSeconds">Preview start.</param>
     /// <param name="durationSeconds">Preview length.</param>
     /// <param name="audioStreamIndex">Audio selection, see <see cref="Clip"/>.</param>
     /// <param name="tonemap">The HDR transfer to tone-map from, or <see cref="HdrKind.None"/>.</param>
+    /// <param name="outputPath">Destination file.</param>
     /// <returns>The argument list.</returns>
-    public static IReadOnlyList<string> Preview(string inputPath, double startSeconds, double durationSeconds, int? audioStreamIndex, HdrKind tonemap)
+    public static IReadOnlyList<string> Preview(string inputPath, double startSeconds, double durationSeconds, int? audioStreamIndex, HdrKind tonemap, string outputPath)
     {
         var args = new List<string>
         {
@@ -223,11 +225,12 @@ public static class FfmpegArguments
         args.AddRange(
         [
             "-vf", VideoFilter(360, tonemap),
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28", "-g", "48",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+            "-force_key_frames", "expr:gte(t,n_forced*0.5)",
             "-c:a", "aac", "-b:a", "96k", "-ac", "2",
             "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-movflags", "frag_keyframe+empty_moov+default_base_moof",
-            "-f", "mp4", "pipe:1"
+            "-movflags", "+faststart",
+            "-f", "mp4", "-y", outputPath
         ]);
         return args;
     }

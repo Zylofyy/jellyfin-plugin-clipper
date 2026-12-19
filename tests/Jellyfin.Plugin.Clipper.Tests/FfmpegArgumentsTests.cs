@@ -121,14 +121,15 @@ public class FfmpegArgumentsTests
     }
 
     [Fact]
-    public void Preview_UsesSingleAudioTrackAndFragmentedMp4()
+    public void Preview_IsASeekableFileWithFrequentKeyframes()
     {
-        var args = FfmpegArguments.Preview("/in.mkv", 10, 20, -1, HdrKind.None);
+        var args = FfmpegArguments.Preview("/in.mkv", 10, 20, -1, HdrKind.None, "/cache/p.mp4");
 
         Assert.Contains("0:a:0?", args);
         Assert.DoesNotContain("0:a?", args);
-        Assert.Contains("frag_keyframe", After(args, "-movflags"));
-        Assert.Equal("pipe:1", args[^1]);
+        Assert.Equal("+faststart", After(args, "-movflags"));
+        Assert.Contains("n_forced*0.5", After(args, "-force_key_frames"));
+        Assert.Equal("/cache/p.mp4", args[^1]);
     }
 
     [Fact]

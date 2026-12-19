@@ -88,13 +88,21 @@ public sealed class FfmpegIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task Preview_StreamsFragmentedMp4()
+    public async Task Preview_WritesASeekableMp4()
     {
         var source = await CreateSourceAsync("mkv");
-        var (code, stdout, stderr) = await RunAsync(FfmpegArguments.Preview(source, 1, 2, null, HdrKind.Hlg), binaryStdout: true);
+        var output = Path.Combine(_dir, "preview.mp4");
+        var (code, _, stderr) = await RunAsync(FfmpegArguments.Preview(source, 1, 4, null, HdrKind.Hlg, output));
 
         Assert.True(code == 0, stderr);
-        Assert.Contains("ftyp", stdout[..64]);
+        var head = File.ReadAllBytes(output).Take(4096).Select(b => (char)b).ToArray();
+        var text = new string(head);
+
+        // faststart: the index (moov) comes before the media data (mdat), so browsers can seek before downloading it all.
+        var moov = text.IndexOf("moov", StringComparison.Ordinal);
+        var mdat = text.IndexOf("mdat", StringComparison.Ordinal);
+        Assert.True(moov >= 0 && (mdat < 0 || mdat > moov), "moov must come before mdat");
+        Assert.InRange(await ProbeDurationAsync(output), 3.8, 4.2);
     }
 
     private async Task<string> CreateSourceAsync(string ext, bool hdrTagged = false)

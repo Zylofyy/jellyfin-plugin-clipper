@@ -3,6 +3,17 @@
 Release notes for each version. The release workflow uses the section matching the version it releases
 for the GitHub release and the changelog shown in Jellyfin's plugin catalog.
 
+## 1.1.0
+
+- Chapters: mark named regions of a video. The player's seek bar is carved into segments at the chapter boundaries,
+  hovering a segment shows a frame, the chapter name and the time, and a chapter chip next to the play controls opens
+  the chapter list (jump, add, edit, delete, clip a chapter). Chapters cannot overlap. Everyone who can watch a video
+  sees its chapters; editing is for administrators unless allowed for everyone in the settings.
+- The clip and chapter editors have a preview with a scrub bar: drag through the range (instant with Jellyfin's
+  trickplay thumbnails, then sharp frames) or play it. Previews are now seekable files instead of a one-way stream.
+- Clips no longer have a 10 minute limit by default. Servers still on the old default are switched to no limit; a
+  limit an administrator set is kept.
+
 ## 1.0.1
 
 - Fix: the clip button did not appear when Jellyfin cannot write to its web folder, which includes the Debian and

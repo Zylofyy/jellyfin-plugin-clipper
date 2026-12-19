@@ -14,6 +14,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool AllowNonAdminUsers { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether users that are not administrators may add, edit and delete chapters.
+    /// Everyone who can watch an item sees its chapters.
+    /// </summary>
+    public bool AllowNonAdminChapterEditing { get; set; }
+
+    /// <summary>
     /// Gets or sets the ids of the libraries clips may be saved to. Empty means every movie, home video,
     /// music video and mixed library.
     /// </summary>
@@ -36,9 +42,9 @@ public class PluginConfiguration : BasePluginConfiguration
     public int DefaultClipLengthSeconds { get; set; } = 30;
 
     /// <summary>
-    /// Gets or sets the maximum clip length in seconds. 0 disables the limit.
+    /// Gets or sets the maximum clip length in seconds. 0 (the default) means no limit.
     /// </summary>
-    public int MaxClipLengthSeconds { get; set; } = 600;
+    public int MaxClipLengthSeconds { get; set; }
 
     /// <summary>
     /// Gets or sets the default mode: "encode" (frame accurate, H.264/AAC MP4) or "copy" (instant, keyframe aligned).
@@ -91,4 +97,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// served. Turn off only when loading ../Clipper/clipper.js some other way.
     /// </summary>
     public bool InjectIntoIndexHtml { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the configuration format version, used to migrate old settings.
+    /// </summary>
+    public int ConfigVersion { get; set; }
 }

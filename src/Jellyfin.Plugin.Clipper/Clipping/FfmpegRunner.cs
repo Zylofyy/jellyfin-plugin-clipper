@@ -31,7 +31,7 @@ public sealed class FfmpegRunner
 {
     private const int MaxStderrChars = 4000;
 
-    // Frames and previews are requested interactively; cap them so a burst of requests cannot swamp the server.
+    // Frames are requested interactively; cap them so a burst of requests cannot swamp the server.
     private readonly SemaphoreSlim _interactiveSlots = new(4, 4);
 
     private readonly IMediaEncoder _mediaEncoder;
@@ -144,66 +144,6 @@ public sealed class FfmpegRunner
         }
 
         return buffer.ToArray();
-    }
-
-    /// <summary>
-    /// Runs ffmpeg and streams its stdout into <paramref name="destination"/>.
-    /// </summary>
-    /// <param name="args">Arguments.</param>
-    /// <param name="destination">Where stdout goes.</param>
-    /// <param name="cancellationToken">Kills ffmpeg when cancelled (e.g. the client went away).</param>
-    /// <returns>The exit code and the number of bytes written.</returns>
-    public async Task<(int ExitCode, long BytesWritten)> StreamAsync(IReadOnlyList<string> args, Stream destination, CancellationToken cancellationToken)
-    {
-        await _interactiveSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await StreamCoreAsync(args, destination, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _interactiveSlots.Release();
-        }
-    }
-
-    private async Task<(int ExitCode, long BytesWritten)> StreamCoreAsync(IReadOnlyList<string> args, Stream destination, CancellationToken cancellationToken)
-    {
-        using var process = Start(args, redirectStdout: true);
-        var stderrTask = ReadTailAsync(process.StandardError);
-        long written = 0;
-
-        using (cancellationToken.Register(() => Kill(process)))
-        {
-            try
-            {
-                var buffer = new byte[81920];
-                int read;
-                while ((read = await process.StandardOutput.BaseStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-                {
-                    await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                    written += read;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                Kill(process);
-            }
-            catch (IOException)
-            {
-                // Client disconnected.
-                Kill(process);
-            }
-
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-
-        var stderr = await stderrTask.ConfigureAwait(false);
-        if (process.ExitCode != 0 && !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning("Clipper preview ffmpeg exited with {Code}: {Error}", process.ExitCode, stderr);
-        }
-
-        return (process.ExitCode, written);
     }
 
     private static async Task<string> ReadTailAsync(StreamReader reader)

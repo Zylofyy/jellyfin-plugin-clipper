@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Database.Implementations.Entities;
+using Jellyfin.Plugin.Clipper.Chapters;
 using Jellyfin.Plugin.Clipper.Clipping;
 using Jellyfin.Plugin.Clipper.Configuration;
 using MediaBrowser.Controller.Entities;
@@ -15,12 +16,12 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Controller.Trickplay;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.MediaInfo;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
@@ -48,6 +49,9 @@ public class ClipperController : ControllerBase
     private readonly IMediaSourceManager _mediaSourceManager;
     private readonly ClipJobManager _jobs;
     private readonly FfmpegRunner _ffmpeg;
+    private readonly ChapterStore _chapters;
+    private readonly PreviewCache _previews;
+    private readonly ITrickplayManager _trickplayManager;
     private readonly ILogger<ClipperController> _logger;
 
     /// <summary>
@@ -59,6 +63,9 @@ public class ClipperController : ControllerBase
     /// <param name="mediaSourceManager">Media source manager.</param>
     /// <param name="jobs">Clip job manager.</param>
     /// <param name="ffmpeg">ffmpeg runner.</param>
+    /// <param name="chapters">Chapter store.</param>
+    /// <param name="previews">Preview cache.</param>
+    /// <param name="trickplayManager">Trickplay manager.</param>
     /// <param name="logger">Logger.</param>
     public ClipperController(
         ILibraryManager libraryManager,
@@ -67,6 +74,9 @@ public class ClipperController : ControllerBase
         IMediaSourceManager mediaSourceManager,
         ClipJobManager jobs,
         FfmpegRunner ffmpeg,
+        ChapterStore chapters,
+        PreviewCache previews,
+        ITrickplayManager trickplayManager,
         ILogger<ClipperController> logger)
     {
         _libraryManager = libraryManager;
@@ -75,6 +85,9 @@ public class ClipperController : ControllerBase
         _mediaSourceManager = mediaSourceManager;
         _jobs = jobs;
         _ffmpeg = ffmpeg;
+        _chapters = chapters;
+        _previews = previews;
+        _trickplayManager = trickplayManager;
         _logger = logger;
     }
 
@@ -123,7 +136,7 @@ public class ClipperController : ControllerBase
     /// <returns>The clip context.</returns>
     [HttpGet("Context")]
     [Produces(MediaTypeNames.Application.Json)]
-    public ActionResult<ClipContextDto> GetContext([FromQuery] Guid? itemId, [FromQuery] string? mediaSourceId)
+    public async Task<ActionResult<ClipContextDto>> GetContext([FromQuery] Guid? itemId, [FromQuery] string? mediaSourceId)
     {
         if (!TryGetClipper(out var user, out var failure))
         {
@@ -194,6 +207,8 @@ public class ClipperController : ControllerBase
             Targets = GetTargets(user).Select(t => t.Dto).ToList(),
             SuggestedTitle = source.DisplayName + " clip",
             IsHdr = source.Hdr != HdrKind.None,
+            Chapters = ChaptersController.ToDtos(_chapters.Get(resolvedItemId)),
+            Trickplay = await ChaptersController.GetTrickplayAsync(_trickplayManager, source.Info.Id).ConfigureAwait(false),
             Defaults = new ClipDefaultsDto
             {
                 LeadSeconds = Math.Max(0, config.DefaultLeadSeconds),
@@ -221,7 +236,7 @@ public class ClipperController : ControllerBase
         [FromQuery] int width = 320,
         CancellationToken cancellationToken = default)
     {
-        if (!TryGetClipper(out var user, out var failure) || !TryResolveSource(user, itemId, mediaSourceId, out var source, out failure))
+        if (!TryGetEditor(out var user, out var failure) || !TryResolveSource(user, itemId, mediaSourceId, out var source, out failure))
         {
             return failure;
         }
@@ -267,7 +282,8 @@ public class ClipperController : ControllerBase
     }
 
     /// <summary>
-    /// Streams a small, fast-encoded preview of a clip range as fragmented MP4.
+    /// Gets a small preview video of a range (at most 5 minutes), as a seekable MP4 so the editors can scrub through it.
+    /// Previews are cached for a while, so asking for the same range again is instant.
     /// </summary>
     /// <param name="itemId">Item id.</param>
     /// <param name="startSeconds">Start.</param>
@@ -283,7 +299,7 @@ public class ClipperController : ControllerBase
         [FromQuery] string? mediaSourceId,
         [FromQuery] int? audioStreamIndex)
     {
-        if (!TryGetClipper(out var user, out var failure) || !TryResolveSource(user, itemId, mediaSourceId, out var source, out failure))
+        if (!TryGetEditor(out var user, out var failure) || !TryResolveSource(user, itemId, mediaSourceId, out var source, out failure))
         {
             return failure;
         }
@@ -296,21 +312,23 @@ public class ClipperController : ControllerBase
         var audio = ValidateAudio(source, audioStreamIndex);
         var tonemap = Config.TonemapHdr ? source.Hdr : HdrKind.None;
 
-        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-        Response.ContentType = "video/mp4";
-        Response.Headers.CacheControl = "no-store";
-
-        var (exitCode, written) = await _ffmpeg.StreamAsync(
-            FfmpegArguments.Preview(source.Path, start, end - start, audio, tonemap), Response.Body, HttpContext.RequestAborted).ConfigureAwait(false);
-
-        if (exitCode != 0 && written == 0 && tonemap != HdrKind.None && !HttpContext.RequestAborted.IsCancellationRequested)
+        string? path;
+        try
         {
-            // Nothing was sent yet, so retry without tone-mapping (see GetFrame).
-            await _ffmpeg.StreamAsync(
-                FfmpegArguments.Preview(source.Path, start, end - start, audio, HdrKind.None), Response.Body, HttpContext.RequestAborted).ConfigureAwait(false);
+            path = await _previews.GetAsync(source.Path, start, end - start, audio, tonemap, HttpContext.RequestAborted).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return new EmptyResult();
         }
 
-        return new EmptyResult();
+        if (path is null)
+        {
+            return Problem("Could not create the preview.", statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return PhysicalFile(path, "video/mp4", enableRangeProcessing: true);
     }
 
     /// <summary>
@@ -533,6 +551,27 @@ public class ClipperController : ControllerBase
 
         user = found;
         return true;
+    }
+
+    /// <summary>
+    /// Frames and previews serve both editors: users who may clip or edit chapters.
+    /// </summary>
+    private bool TryGetEditor(out User user, out ActionResult failure)
+    {
+        if (ClipperClaims.CanEditChapters(User, Config))
+        {
+            failure = null!;
+            user = _userManager.GetUserById(ClipperClaims.UserId(User))!;
+            if (user is null)
+            {
+                failure = Unauthorized();
+                return false;
+            }
+
+            return true;
+        }
+
+        return TryGetClipper(out user, out failure);
     }
 
     private bool TryResolveSource(User user, Guid itemId, string? mediaSourceId, out ResolvedSource source, out ActionResult failure)

@@ -52,6 +52,12 @@ public sealed class ClipContextDto
 
     /// <summary>Gets the defaults configured by the administrator.</summary>
     public ClipDefaultsDto Defaults { get; init; } = new();
+
+    /// <summary>Gets the item's chapters, shown on the clip timeline.</summary>
+    public IReadOnlyList<ChapterDto> Chapters { get; init; } = Array.Empty<ChapterDto>();
+
+    /// <summary>Gets the trickplay tiles, when Jellyfin has generated them.</summary>
+    public TrickplayDto? Trickplay { get; init; }
 }
 
 /// <summary>
@@ -172,4 +178,106 @@ public sealed class ClipJobDto
 
     /// <summary>Gets the creation time.</summary>
     public DateTime CreatedUtc { get; init; }
+}
+
+/// <summary>
+/// Trickplay (scrub thumbnail) tiles Jellyfin generated for a media source.
+/// </summary>
+public sealed class TrickplayDto
+{
+    /// <summary>Gets the thumbnail width (also the tile URL's width segment).</summary>
+    public int Width { get; init; }
+
+    /// <summary>Gets the thumbnail height.</summary>
+    public int Height { get; init; }
+
+    /// <summary>Gets the number of thumbnails per tile row.</summary>
+    public int TileWidth { get; init; }
+
+    /// <summary>Gets the number of thumbnail rows per tile.</summary>
+    public int TileHeight { get; init; }
+
+    /// <summary>Gets the total number of thumbnails.</summary>
+    public int ThumbnailCount { get; init; }
+
+    /// <summary>Gets the time between thumbnails in milliseconds.</summary>
+    public int Interval { get; init; }
+}
+
+/// <summary>
+/// A chapter: a named, non-overlapping region of the timeline.
+/// </summary>
+public sealed class ChapterDto
+{
+    /// <summary>Gets the chapter id.</summary>
+    public Guid Id { get; init; }
+
+    /// <summary>Gets the name.</summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>Gets the start in seconds.</summary>
+    public double StartSeconds { get; init; }
+
+    /// <summary>Gets the end in seconds.</summary>
+    public double EndSeconds { get; init; }
+}
+
+/// <summary>
+/// A video's chapters.
+/// </summary>
+public sealed class ChaptersDto
+{
+    /// <summary>Gets the item id.</summary>
+    public Guid ItemId { get; init; }
+
+    /// <summary>Gets the duration in seconds.</summary>
+    public double DurationSeconds { get; init; }
+
+    /// <summary>Gets a value indicating whether the user may change the chapters.</summary>
+    public bool CanEdit { get; init; }
+
+    /// <summary>Gets the chapters, sorted by start.</summary>
+    public IReadOnlyList<ChapterDto> Chapters { get; init; } = Array.Empty<ChapterDto>();
+}
+
+/// <summary>
+/// What the calling device is playing, for the player timeline.
+/// </summary>
+public sealed class NowPlayingDto
+{
+    /// <summary>Gets the item id.</summary>
+    public Guid ItemId { get; init; }
+
+    /// <summary>Gets the media source being played.</summary>
+    public string? MediaSourceId { get; init; }
+
+    /// <summary>Gets the duration in seconds.</summary>
+    public double DurationSeconds { get; init; }
+
+    /// <summary>Gets a value indicating whether the user may create clips.</summary>
+    public bool CanClip { get; init; }
+
+    /// <summary>Gets a value indicating whether the user may change chapters.</summary>
+    public bool CanEditChapters { get; init; }
+
+    /// <summary>Gets the chapters.</summary>
+    public IReadOnlyList<ChapterDto> Chapters { get; init; } = Array.Empty<ChapterDto>();
+
+    /// <summary>Gets the trickplay tiles, when Jellyfin has generated them.</summary>
+    public TrickplayDto? Trickplay { get; init; }
+}
+
+/// <summary>
+/// Body of a chapter create or update request.
+/// </summary>
+public sealed class ChapterRequestDto
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>Gets or sets the start in seconds.</summary>
+    public double StartSeconds { get; set; }
+
+    /// <summary>Gets or sets the end in seconds.</summary>
+    public double EndSeconds { get; set; }
 }

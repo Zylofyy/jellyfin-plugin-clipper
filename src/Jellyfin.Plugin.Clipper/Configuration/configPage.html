@@ -25,6 +25,13 @@
                             </label>
                             <div class="fieldDescription checkboxFieldDescription">They can only clip items they can watch, and only save to libraries they have access to.</div>
                         </div>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label class="emby-checkbox-label">
+                                <input id="AllowNonAdminChapterEditing" type="checkbox" is="emby-checkbox" />
+                                <span>Allow users who are not administrators to add, edit and delete chapters</span>
+                            </label>
+                            <div class="fieldDescription checkboxFieldDescription">Chapters are shared: everyone who can watch an item sees them on the player's timeline.</div>
+                        </div>
                     </div>
 
                     <div class="verticalSection">
@@ -68,7 +75,7 @@
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="MaxClipLengthSeconds">Maximum clip length (seconds)</label>
                             <input id="MaxClipLengthSeconds" type="number" min="0" step="1" is="emby-input" />
-                            <div class="fieldDescription">0 means no limit.</div>
+                            <div class="fieldDescription">Leave at 0 for no limit.</div>
                         </div>
                         <div class="selectContainer">
                             <label class="selectLabel" for="DefaultMode">Default quality</label>
@@ -144,7 +151,7 @@
                 var pluginId = 'd397c4b8-86c9-41bf-af83-6f43ce3f36d4';
                 var page = document.querySelector('#ClipperConfigPage');
                 var eligible = ['movies', 'homevideos', 'musicvideos', 'mixed', '', null, undefined];
-                var checkboxes = ['AllowNonAdminUsers', 'WriteNfo', 'FullScanAfterClip', 'TonemapHdr', 'InjectIntoIndexHtml'];
+                var checkboxes = ['AllowNonAdminUsers', 'AllowNonAdminChapterEditing', 'WriteNfo', 'FullScanAfterClip', 'TonemapHdr', 'InjectIntoIndexHtml'];
                 var numbers = ['DefaultLeadSeconds', 'DefaultClipLengthSeconds', 'MaxClipLengthSeconds', 'VideoCrf', 'MaxVideoHeight', 'AudioBitrateKbps', 'MaxConcurrentJobs'];
                 var texts = ['ClipsFolderName', 'DefaultMode', 'VideoPreset'];
 

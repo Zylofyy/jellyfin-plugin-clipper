@@ -35,6 +35,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         _applicationPaths = applicationPaths;
         _logger = logger;
         Instance = this;
+        MigrateConfiguration();
     }
 
     /// <summary>
@@ -69,6 +70,25 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html"
             }
         ];
+    }
+
+    private void MigrateConfiguration()
+    {
+        var config = Configuration;
+        if (config.ConfigVersion >= 1)
+        {
+            return;
+        }
+
+        // 1.0.x capped clips at 10 minutes by default. Clips are unlimited now; keep a limit an admin chose themselves.
+        if (config.MaxClipLengthSeconds == 600)
+        {
+            config.MaxClipLengthSeconds = 0;
+            _logger.LogInformation("Clipper: removed the old default 10 minute clip length limit");
+        }
+
+        config.ConfigVersion = 1;
+        SaveConfiguration();
     }
 
     /// <inheritdoc />
