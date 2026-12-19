@@ -124,9 +124,9 @@
                         <div class="checkboxContainer checkboxContainer-withDescription">
                             <label class="emby-checkbox-label">
                                 <input id="InjectIntoIndexHtml" type="checkbox" is="emby-checkbox" />
-                                <span>Add the clip button by editing jellyfin-web's index.html</span>
+                                <span>Add the clip button to the web client</span>
                             </label>
-                            <div class="fieldDescription checkboxFieldDescription">Only used when the File Transformation plugin is not installed (which adds the button without touching any files). Takes effect after a server restart.</div>
+                            <div class="fieldDescription checkboxFieldDescription">Adds Clipper's script to the web client's page as it is served; no files are changed. Turn this off only if you load <code>../Clipper/clipper.js</code> some other way. Reload the web client after changing it.</div>
                         </div>
                     </div>
 

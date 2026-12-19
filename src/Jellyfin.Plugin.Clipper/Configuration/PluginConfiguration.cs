@@ -87,8 +87,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public int MaxConcurrentJobs { get; set; } = 1;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the client script may be written into jellyfin-web's index.html
-    /// when the File Transformation plugin is not installed.
+    /// Gets or sets a value indicating whether the clip button script is added to jellyfin-web's index.html as it is
+    /// served. Turn off only when loading ../Clipper/clipper.js some other way.
     /// </summary>
     public bool InjectIntoIndexHtml { get; set; } = true;
 }

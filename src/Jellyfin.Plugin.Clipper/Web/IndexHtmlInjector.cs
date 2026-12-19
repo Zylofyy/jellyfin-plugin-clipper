@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Clipper.Web;
 
 /// <summary>
-/// Adds the Clipper script tag to jellyfin-web's index.html.
+/// Adds the Clipper script tag to jellyfin-web's index.html (as it is served, see <see cref="ClientScriptMiddleware"/>),
+/// and removes the tag Clipper 1.0.0 wrote into the file on disk.
 /// </summary>
 public static partial class IndexHtmlInjector
 {
@@ -42,28 +43,15 @@ public static partial class IndexHtmlInjector
     public static string RemoveFrom(string html) => ExistingTag().Replace(html, string.Empty);
 
     /// <summary>
-    /// Writes the script tag into index.html on disk.
-    /// </summary>
-    /// <param name="webPath">jellyfin-web folder.</param>
-    /// <param name="version">Cache-busting version.</param>
-    /// <param name="logger">Logger.</param>
-    /// <returns>True when index.html now contains the tag.</returns>
-    public static bool TryInject(string webPath, string version, ILogger logger)
-        => TryRewrite(webPath, html => InjectInto(html, version), logger, "add the Clipper script to");
-
-    /// <summary>
-    /// Removes the script tag from index.html on disk.
+    /// Removes a Clipper script tag from index.html on disk. Only writes when there is one.
     /// </summary>
     /// <param name="webPath">jellyfin-web folder.</param>
     /// <param name="logger">Logger.</param>
     public static void TryRemove(string webPath, ILogger logger)
-        => TryRewrite(webPath, RemoveFrom, logger, "remove the Clipper script from");
-
-    private static bool TryRewrite(string webPath, Func<string, string> transform, ILogger logger, string action)
     {
         if (string.IsNullOrEmpty(webPath))
         {
-            return false;
+            return;
         }
 
         var indexPath = Path.Combine(webPath, "index.html");
@@ -71,28 +59,20 @@ public static partial class IndexHtmlInjector
         {
             if (!File.Exists(indexPath))
             {
-                logger.LogDebug("Clipper: {Path} does not exist (web client not hosted by this server?)", indexPath);
-                return false;
+                return;
             }
 
             var html = File.ReadAllText(indexPath);
-            var updated = transform(html);
-            if (!string.Equals(html, updated, StringComparison.Ordinal))
+            var cleaned = RemoveFrom(html);
+            if (!string.Equals(html, cleaned, StringComparison.Ordinal))
             {
-                File.WriteAllText(indexPath, updated);
-                logger.LogInformation("Clipper: updated {Path}", indexPath);
+                File.WriteAllText(indexPath, cleaned);
+                logger.LogInformation("Clipper: removed the old Clipper script tag from {Path}", indexPath);
             }
-
-            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(
-                "Clipper could not {Action} {Path} ({Message}). Install the File Transformation plugin, or load ../Clipper/clipper.js with a JavaScript injector plugin.",
-                action,
-                indexPath,
-                ex.Message);
-            return false;
+            logger.LogWarning("Clipper could not remove its old script tag from {Path}: {Message}", indexPath, ex.Message);
         }
     }
 

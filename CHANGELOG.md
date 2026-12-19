@@ -3,6 +3,14 @@
 Release notes for each version. The release workflow uses the section matching the version it releases
 for the GitHub release and the changelog shown in Jellyfin's plugin catalog.
 
+## 1.0.1
+
+- Fix: the clip button did not appear when Jellyfin cannot write to its web folder, which includes the Debian and
+  Ubuntu packages. Clipper now adds its script to the web client's page as it is served instead of editing
+  `index.html`, so no files are changed and no other plugin is needed. A script tag written by 1.0.0 is removed.
+- Clips in progress are written to Jellyfin's cache folder instead of its temp folder, which is often in RAM (tmpfs).
+- Dropped the File Transformation plugin integration, which is no longer needed.
+
 ## 1.0.0
 
 First release of Clipper, for Jellyfin 12.x.

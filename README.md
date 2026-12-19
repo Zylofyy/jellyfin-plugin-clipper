@@ -65,28 +65,22 @@ Available once a release has been published (see *Releasing* below).
 
 ### Getting the button into the web client
 
-Jellyfin plugins cannot add buttons to the web client on their own, so Clipper's script has to be loaded into
-jellyfin-web. Clipper does this automatically in one of two ways:
+Nothing to do. Clipper adds its script to the web client's page (`index.html`) as Jellyfin serves it, so no files
+are changed and it works when Jellyfin cannot write to its web folder, as with the Debian/Ubuntu packages. No other
+plugin is needed. After installing or updating, restart Jellyfin and reload the web client once (Ctrl+Shift+R).
 
-1. **[File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin (recommended).**
-   If it is installed, Clipper registers with it and the script is added to the page as it is served. No files are
-   modified.
-2. **Otherwise Clipper adds one `<script>` tag to jellyfin-web's `index.html`** at startup and removes it again when
-   the plugin is uninstalled. This needs write access to the web folder. That is the case for the official Docker
-   image and most installs, but not when Jellyfin runs as a user that cannot write there. Look for
-   `Clipper: client script added to jellyfin-web index.html` in the log. You can turn this off in the plugin
-   settings.
+To check that it is loaded, open the browser console (F12) on the Jellyfin page and run `window.__clipperLoaded`:
+it prints `true`. The log also says `Clipper: added the clip button script to the web client` the first time the
+page is served.
 
-If neither works, load the script yourself: add `<script defer src="../Clipper/clipper.js"></script>` to
-`index.html`, or give a JavaScript injector plugin this snippet:
+If your web client is not served by this Jellyfin server (for example a separately hosted jellyfin-web), load the
+script yourself, e.g. with a JavaScript injector plugin:
 
 ```js
 const s = document.createElement('script');
-s.src = '../Clipper/clipper.js';
+s.src = 'https://your-server/Clipper/clipper.js';
 document.head.appendChild(s);
 ```
-
-After installing, reload the web client (hard refresh) once.
 
 ## Using it
 
@@ -144,7 +138,7 @@ Clips go into a folder inside the chosen library (`Saved Clips` by default):
 | Audio bitrate | 192 kbps | AAC stereo. |
 | Tone-map HDR | on | Software tone-mapping (zscale, PQ and HLG) of HDR sources for clips, previews and thumbnails. Falls back to no tone-mapping if the ffmpeg build cannot do it. |
 | Clips encoded at once | 1 | Further clips wait in a queue. |
-| Edit index.html | on | Fallback injection when File Transformation is not installed. |
+| Add the clip button to the web client | on | Turn off only if you load `/Clipper/clipper.js` some other way. |
 
 ## API
 
@@ -181,8 +175,10 @@ publishes a GitHub release (notes taken from the changelog) and adds the version
 - A small ASP.NET controller in the plugin (`/Clipper/...`) does everything on the server: it finds what the calling
   device is playing through Jellyfin's session manager, resolves the media file, validates permissions and runs
   ffmpeg (`-ss` input seeking, so clips start quickly even deep into a long movie).
-- Encodes run as background jobs, write to Jellyfin's temp folder first and are moved into the library when done,
+- Encodes run as background jobs, write to Jellyfin's cache folder first and are moved into the library when done,
   so half-written files never appear in the library.
+- A middleware placed in front of Jellyfin's pipeline adds the script tag to `index.html` as it is served (asking
+  for an uncompressed, non-cached copy so it can edit it); the file on disk is never touched.
 - The client script watches for the video player's controls, adds the button and talks to the API through the web
   client's own `ApiClient`. The current position comes from the player's position display, refined with the video
   element's time when the two agree (they differ while transcoding).

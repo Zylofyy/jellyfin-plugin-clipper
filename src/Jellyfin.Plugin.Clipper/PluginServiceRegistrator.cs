@@ -2,6 +2,7 @@ using Jellyfin.Plugin.Clipper.Clipping;
 using Jellyfin.Plugin.Clipper.Web;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Clipper;
@@ -16,6 +17,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<FfmpegRunner>();
         serviceCollection.AddSingleton<ClipJobManager>();
-        serviceCollection.AddHostedService<ScriptInjectionService>();
+        serviceCollection.AddTransient<IStartupFilter, ClientScriptStartupFilter>();
+        serviceCollection.AddHostedService<LegacyScriptTagCleanup>();
     }
 }

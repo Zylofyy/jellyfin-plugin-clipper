@@ -204,7 +204,9 @@ public sealed class ClipJobManager : IDisposable
         var config = Config;
         var container = spec.Mode == ClipMode.Encode ? ClipContainer.Mp4 : FfmpegArguments.ContainerForCopy(spec.InputPath);
         var extension = FfmpegArguments.Extension(container);
-        var tempDir = Path.Combine(_paths.TempDirectory, "clipper");
+        // Jellyfin's cache folder rather than its temp folder: /tmp is often RAM-backed (tmpfs, the default since
+        // Debian 13) and a stream-copied clip can be gigabytes. The cache folder is on disk and writable by Jellyfin.
+        var tempDir = Path.Combine(_paths.CachePath, "clipper-temp");
         var tempFile = Path.Combine(tempDir, job.Id.ToString("N") + extension);
 
         try
